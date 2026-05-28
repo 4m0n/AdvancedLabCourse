@@ -2,7 +2,7 @@ import pandas as pd
 from astropy.io import fits
 import os
 import numpy as np
-
+import matplotlib.pyplot as plt
 
 class FITS:
     def __init__(self, data=None, header=None, name = "",type = "", time="", exposure=0, frames=0, ID=0, temp=0, comment="", task=0):
@@ -69,3 +69,57 @@ def get_bias():
     data = [val.data for val in biase]
     bias = np.mean(data, axis=0)
     return bias
+
+def get_scaled_dark(time):
+    dark_time = 300
+    scale_time = dark_time / time
+    darks = load([603,604,605,606,607])
+    master_bias = get_bias()
+    data = [val.data-master_bias for val in darks]
+    master_dark = np.mean(data, axis=0)/scale_time
+    return master_dark
+    
+    
+def nice_plot(x,y,title,x_label,y_label, size=(8,5)):
+    # A4 ist ca. (11.7, 8.3) inch (Querformat)
+    a4_width = 11.7
+    scale = size[0] / a4_width  # Skaliere nach Breite
+
+    base_fontsize = 28  # z.B. 14pt für A4
+    fontsize = base_fontsize * scale
+
+    plt.figure(figsize=size)
+    plt.scatter(x, y, color='royalblue', edgecolor='k', s=40)
+    plt.xlabel(x_label, fontsize=fontsize)
+    plt.ylabel(y_label, fontsize=fontsize)
+    plt.title(title, fontsize=fontsize * 1.1)
+    plt.grid(True, linestyle='--', alpha=0.5)
+    plt.xticks(fontsize=fontsize * 0.9)
+    plt.yticks(fontsize=fontsize * 0.9)
+    plt.tight_layout()
+    plt.savefig(f"plots/{title}.pdf")
+    plt.show()
+    
+def nice_imshow(img, title, size=(8, 5), cmap='inferno', colorbar=True,vmin=None, vmax=None, save = True):
+    # A4 ist ca. (11.7, 8.3) inch (Querformat)
+    a4_width = 11.7
+    scale = size[0] / a4_width
+
+    base_fontsize = 16
+    fontsize = base_fontsize * scale
+
+    plt.figure(figsize=size)
+    im = plt.imshow(img, cmap=cmap, aspect='auto')
+    plt.title(title, fontsize=fontsize * 1.1)
+    plt.xticks(fontsize=fontsize * 0.9)
+    plt.yticks(fontsize=fontsize * 0.9)
+    plt.grid(False)
+    if colorbar:
+        cbar = plt.colorbar(im)
+        cbar.ax.tick_params(labelsize=fontsize * 0.9)
+    if vmin != None:
+        im.set_clim(vmin, vmax)
+    plt.tight_layout()
+    if save:
+        plt.savefig(f"plots/{title}.pdf")
+    plt.show()
