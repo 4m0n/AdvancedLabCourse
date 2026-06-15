@@ -12,3 +12,13 @@ __pycache__/
 
 # Excel temp files
 ~$*.xlsx
+
+# files
+*.pdf
+*.png
+*.jpg
+*.txt
+*.dat
+*.xml
+*.tif
+

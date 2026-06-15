@@ -3,6 +3,7 @@ from astropy.io import fits
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy.ndimage import rotate
 
 class FITS:
     def __init__(self, data=None, header=None, name = "",type = "", time="", exposure=0, frames=0, ID=0, temp=0, comment="", task=0):
@@ -70,26 +71,38 @@ def get_bias():
     bias = np.mean(data, axis=0)
     return bias
 
-def get_scaled_dark(time):
+def get_scaled_dark(time, single = False):
     dark_time = 300
     scale_time = dark_time / time
     darks = load([603,604,605,606,607])
+    if single:
+        darks = [load(603)]
     master_bias = get_bias()
     data = [val.data-master_bias for val in darks]
     master_dark = np.mean(data, axis=0)/scale_time
     return master_dark
+
+def get_flat():
+    biase = load(list(range(841,841+10)))
+    data = [val.data for val in biase]
+    flat = np.mean(data, axis=0)
+    flat = flat / np.mean(flat)
+    return flat
     
     
-def nice_plot(x,y,title,x_label,y_label, size=(8,5)):
+def nice_plot(x,y,title,x_label,y_label, size=(8,5), type = "scatter"):
     # A4 ist ca. (11.7, 8.3) inch (Querformat)
     a4_width = 11.7
     scale = size[0] / a4_width  # Skaliere nach Breite
 
-    base_fontsize = 28  # z.B. 14pt für A4
+    base_fontsize = 20  # z.B. 14pt für A4
     fontsize = base_fontsize * scale
 
     plt.figure(figsize=size)
-    plt.scatter(x, y, color='royalblue', edgecolor='k', s=40)
+    if type == "scatter":
+        plt.scatter(x, y, color='royalblue', edgecolor='k', s=40)
+    else:
+        plt.plot(x, y, color='royalblue', linestyle='-', linewidth=2)
     plt.xlabel(x_label, fontsize=fontsize)
     plt.ylabel(y_label, fontsize=fontsize)
     plt.title(title, fontsize=fontsize * 1.1)
@@ -100,26 +113,94 @@ def nice_plot(x,y,title,x_label,y_label, size=(8,5)):
     plt.savefig(f"plots/{title}.pdf")
     plt.show()
     
-def nice_imshow(img, title, size=(8, 5), cmap='inferno', colorbar=True,vmin=None, vmax=None, save = True):
+def nice_imshow(img, title, size=(8, 5), cmap='inferno', colorbar=True,vmin=None, vmax=None, save = True, rotate_angle = 0):
     # A4 ist ca. (11.7, 8.3) inch (Querformat)
     a4_width = 11.7
     scale = size[0] / a4_width
 
     base_fontsize = 16
     fontsize = base_fontsize * scale
+    if rotate_angle != 0:
+        img = rotate(img, rotate_angle, reshape=True)
 
     plt.figure(figsize=size)
-    im = plt.imshow(img, cmap=cmap, aspect='auto')
+    im = plt.imshow(img, cmap=cmap, aspect='equal', vmin = vmin, vmax = vmax)
     plt.title(title, fontsize=fontsize * 1.1)
-    plt.xticks(fontsize=fontsize * 0.9)
-    plt.yticks(fontsize=fontsize * 0.9)
+    # plt.xticks(fontsize=fontsize * 0.9)
+    # plt.yticks(fontsize=fontsize * 0.9)
+    plt.xticks([])
+    plt.yticks([])
     plt.grid(False)
     if colorbar:
         cbar = plt.colorbar(im)
         cbar.ax.tick_params(labelsize=fontsize * 0.9)
-    if vmin != None:
-        im.set_clim(vmin, vmax)
     plt.tight_layout()
     if save:
-        plt.savefig(f"plots/{title}.pdf")
+        plt.savefig(f"plots/{title}.pdf", bbox_inches='tight', pad_inches=0)
+    plt.show()
+    
+
+def nice_imshow2(
+    img1,
+    img2,
+    title1="Image 1",
+    title2="Image 2",
+    size=(12, 5),
+    cmap="inferno",
+    colorbar=True,
+    vmin=None,
+    vmax=None,
+    save=True,
+    filename="comparison.pdf",
+    rotate_angle=0
+):
+    if rotate_angle != 0:
+        img1 = rotate(img1, rotate_angle, reshape=True)
+        img2 = rotate(img2, rotate_angle, reshape=True)
+    # Falls keine Grenzen angegeben sind:
+    if vmin is None:
+        vmin = min(np.nanmin(img1), np.nanmin(img2))
+    if vmax is None:
+        vmax = max(np.nanmax(img1), np.nanmax(img2))
+    fig, axes = plt.subplots(
+        1, 2,
+        figsize=size,
+        constrained_layout=False
+    )
+    fig.subplots_adjust(wspace=0.1)
+    im1 = axes[0].imshow(
+        img1,
+        cmap=cmap,
+        aspect='equal',
+        vmin=vmin,
+        vmax=vmax
+    )
+    im2 = axes[1].imshow(
+        img2,
+        cmap=cmap,
+        aspect='equal',
+        vmin=vmin,
+        vmax=vmax
+    )
+    axes[0].set_title(title1)
+    axes[1].set_title(title2)
+    for ax in axes:
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.grid(False)
+    if colorbar:
+        cbar = fig.colorbar(
+            im2,
+            ax=axes,
+            #location='right',
+            shrink=0.9,
+            orientation = "horizontal"
+        )
+        cbar.ax.tick_params(labelsize=12)
+    if save:
+        plt.savefig(
+            f"plots/{filename}",
+            bbox_inches='tight',
+            pad_inches=0
+        )
     plt.show()
